@@ -1,0 +1,54 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Notes inbox with a small limit and one-at-a-time review
+
+Parameters:
+  SecretKey:
+    Type: String
+    NoEcho: true
+    MinLength: 16
+    Description: Key the page asks for once per device
+
+Resources:
+  Notes:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      AttributeDefinitions:
+        - { AttributeName: id, AttributeType: S }
+      KeySchema:
+        - { AttributeName: id, KeyType: HASH }
+      # Provisioned so it stays inside the always-free 25 read / 25 write units per region.
+      ProvisionedThroughput: { ReadCapacityUnits: 5, WriteCapacityUnits: 5 }
+      # Archived notes get `expires`; DynamoDB deletes them after 24 hours.
+      TimeToLiveSpecification: { AttributeName: expires, Enabled: true }
+
+  App:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: index.handler
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 10
+      Environment:
+        Variables:
+          TABLE: !Ref Notes
+          SECRET: !Ref SecretKey
+          # Your settings. total = notes the inbox holds; limits = optional per-type caps.
+          CONFIG: '{"total":5,"types":["link","idea","wishlist","reminder","book","quote","todo","question","other"],"limits":{}}'
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Notes }
+      FunctionUrlConfig:
+        AuthType: NONE
+        # Only the GitHub Pages site may call the API from a browser.
+        Cors:
+          AllowOrigins: ['https://milanbehnam.github.io']
+          AllowMethods: [POST]
+          AllowHeaders: [content-type, x-key]
+          MaxAge: 86400
+
+Outputs:
+  ApiUrl:
+    Description: API base (the page in docs/ points here)
+    Value: !GetAtt AppUrl.FunctionUrl

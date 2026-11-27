@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Notes</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='5' y='3' width='22' height='26' rx='3' fill='%23f6f1e7' stroke='%232b2722' stroke-width='2'/><path d='M10 11h12M10 16h12M10 21h7' stroke='%232b2722' stroke-width='2' stroke-linecap='round'/></svg>">
+<style>
+  :root {
+    --bg: #f4f0e8; --paper: #fffdf8; --ink: #2b2722; --muted: #857c71; --line: #e2dacd;
+    --accent: #2f6b55; --accent-ink: #fff; --danger: #a14f37; --shadow: 0 1px 2px rgb(60 45 30 / .06), 0 8px 24px rgb(60 45 30 / .07);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1916; --paper: #24211d; --ink: #ece5d9; --muted: #9b9184; --line: #38332c;
+      --accent: #7db69d; --accent-ink: #14211b; --danger: #d78b73; --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 8px 24px rgb(0 0 0 / .25);
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main {
+    max-width: 580px; margin: 0 auto; min-height: 100%;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  [hidden] { display: none !important; }
+  .bar { display: flex; justify-content: space-between; align-items: center; min-height: 32px; }
+  .bar a, .link {
+    color: var(--muted); text-decoration: none; font-size: 14px; padding: 6px 2px;
+    background: none; border: 0; cursor: pointer; font: inherit; font-size: 14px;
+  }
+  .bar a:hover, .link:hover { color: var(--ink); }
+  .serif { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+  .sheet { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+
+  textarea {
+    flex: 1; min-height: 45vh; width: 100%; resize: none; padding: 20px;
+    color: var(--ink); font-size: 20px; line-height: 1.55;
+  }
+  textarea:focus, input:focus { outline: none; border-color: var(--muted); }
+  .row { display: flex; gap: 10px; }
+  select, input, button { font: inherit; color: inherit; }
+  select, input {
+    background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; height: 48px;
+  }
+  select { flex: 1; min-width: 0; text-transform: capitalize; }
+  input { flex: 1; min-width: 0; }
+  .btn {
+    height: 48px; padding: 0 22px; border-radius: 10px; border: 1px solid var(--line); cursor: pointer;
+    background: var(--paper); font-weight: 600;
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.quiet { color: var(--danger); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn:focus-visible, select:focus-visible, .link:focus-visible, .bar a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hint { color: var(--muted); font-size: 13px; text-align: center; margin: 0; }
+  @media (pointer: coarse) { .hint.keys { display: none; } }
+
+  #card { padding: 22px 22px 26px; display: flex; flex-direction: column; gap: 14px; }
+  .meta { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 13px; }
+  .tag {
+    text-transform: capitalize; font-weight: 600; letter-spacing: .02em; color: var(--ink);
+    border: 1px solid var(--line); border-radius: 99px; padding: 2px 10px;
+  }
+  .warn { color: var(--danger); font-size: 13px; font-weight: 600; margin: 0; }
+  .text { font-size: 22px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+  .text a { color: var(--accent); }
+  .actions { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+  .empty { text-align: center; color: var(--muted); padding: 64px 16px; }
+  .empty .serif { font-size: 22px; color: var(--ink); margin: 0 0 4px; }
+
+  h1 { font-size: 15px; font-weight: 600; margin: 0; }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  li { padding: 14px 16px; display: flex; gap: 12px; align-items: flex-start; }
+  li .body { flex: 1; min-width: 0; }
+  li .snippet { margin: 4px 0 0; font-size: 17px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+  #toast {
+    position: fixed; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translate(-50%, -20px);
+    width: max-content; max-width: calc(100% - 32px); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px;
+    font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+  }
+  #toast.on { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<main>
+
+  <section id="v-key" hidden>
+    <div class="bar"></div>
+    <form id="key-form" class="sheet" style="padding:22px;display:flex;flex-direction:column;gap:12px">
+      <label for="key-input" class="serif" style="font-size:20px">Enter your key</label>
+      <div class="row">
+        <input id="key-input" type="password" autocomplete="current-password" required>
+        <button class="btn primary">Unlock</button>
+      </div>
+      <p class="hint" style="text-align:left">Saved on this device only.</p>
+    </form>
+  </section>
+
+  <section id="v-write" hidden style="display:flex;flex-direction:column;gap:12px;flex:1">
+    <div class="bar"><span></span><a href="#review">Review →</a></div>
+    <form id="write-form" style="display:flex;flex-direction:column;gap:12px;flex:1">
+      <textarea id="text" class="sheet serif" placeholder="What's on your mind?" aria-label="Note" autofocus></textarea>
+      <div class="row">
+        <select id="type" aria-label="Type"></select>
+        <button id="save" class="btn primary">Save</button>
+      </div>
+      <p class="hint keys">⌘ / Ctrl + Enter to save</p>
+    </form>
+  </section>
+
+  <section id="v-review" hidden style="display:flex;flex-direction:column;gap:16px">
+    <div class="bar"><a href="#">← Write</a><a href="#archive">Archive</a></div>
+    <div id="card" class="sheet" hidden>
+      <div class="meta"><span id="card-type" class="tag"></span><span id="card-age"></span></div>
+      <p id="card-warn" class="warn" hidden>Forgotten — the next one pushed out replaces it for good</p>
+      <p id="card-text" class="text serif"></p>
+    </div>
+    <div id="card-actions" class="actions" hidden>
+      <button id="discard" class="btn quiet">Discard</button>
+      <button id="done" class="btn primary">Done</button>
+    </div>
+    <div id="empty" class="empty" hidden>
+      <p class="serif">All taken care of.</p>
+      <p>Nothing waiting.</p>
+    </div>
+  </section>
+
+  <section id="v-archive" hidden style="display:flex;flex-direction:column;gap:16px">
+    <div class="bar"><a href="#review">← Review</a><span></span></div>
+    <h1>Archive <span style="color:var(--muted);font-weight:400">· kept for 24 hours</span></h1>
+    <ul id="archive-list"></ul>
+    <div id="archive-empty" class="empty" hidden><p>Nothing archived in the last 24 hours.</p></div>
+  </section>
+
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+// Local dev (node dev.mjs) serves its own /api; everywhere else talks to the Lambda.
+const API = ['localhost', '127.0.0.1'].includes(location.hostname)
+  ? '/api'
+  : 'https://rzugfv46bqueaa73q5jnow63ri0xlpdq.lambda-url.eu-central-1.on.aws/api';
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
+};
+let key = store.get('notes-key');
+let types = null;
+
+async function api(op, data = {}) {
+  const r = await fetch(API, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-key': key ?? '' },
+    body: JSON.stringify({ op, ...data }),
+  });
+  if (r.status === 401) { key = null; store.set('notes-key', null); route(); throw new Error('Wrong key'); }
+  const out = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(out.error || 'Something went wrong');
+  return out;
+}
+
+let toastTimer;
+function toast(msg, ms = 3000) {
+  const t = $('toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), ms);
+}
+const short = s => (s.length > 60 ? s.slice(0, 60) + '…' : s);
+const movedMsg = moved => `Moved to forgotten: “${short(moved.text)}”`;
+
+function ago(ms) {
+  const s = (Date.now() - ms) / 1000, rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+  for (const [unit, n] of [['day', 86400], ['hour', 3600], ['minute', 60]]) if (s >= n) return rtf.format(-Math.floor(s / n), unit);
+  return 'just now';
+}
+
+// Text with clickable http(s) links, built as DOM nodes (no innerHTML).
+function linkify(el, text) {
+  el.replaceChildren();
+  let last = 0;
+  for (const m of text.matchAll(/https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]'"]/g)) {
+    el.append(text.slice(last, m.index));
+    const a = document.createElement('a');
+    a.href = m[0]; a.textContent = m[0]; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    el.append(a);
+    last = m.index + m[0].length;
+  }
+  el.append(text.slice(last));
+}
+
+// ---- views
+const views = { key: $('v-key'), write: $('v-write'), review: $('v-review'), archive: $('v-archive') };
+function show(name) { for (const [n, el] of Object.entries(views)) el.hidden = n !== name; }
+
+function route() {
+  if (!key) { show('key'); $('key-input').focus(); return; }
+  const name = location.hash.slice(1) || 'write';
+  show(views[name] ? name : 'write');
+  ({ write: loadWrite, review: loadNext, archive: loadArchive })[views[name] ? name : 'write']().catch(e => toast(e.message));
+}
+addEventListener('hashchange', route);
+
+$('key-form').onsubmit = e => {
+  e.preventDefault();
+  key = $('key-input').value.trim();
+  store.set('notes-key', key);
+  $('key-input').value = '';
+  route();
+};
+
+// ---- write
+async function loadWrite() {
+  if (!types) {
+    types = (await api('types')).types;
+    $('type').replaceChildren(...types.map(t => new Option(t, t)));
+    const last = store.get('notes-last-type');
+    if (types.includes(last)) $('type').value = last;
+  }
+  $('text').focus();
+}
+$('type').onchange = () => store.set('notes-last-type', $('type').value);
+
+$('write-form').onsubmit = async e => {
+  e.preventDefault();
+  const text = $('text').value.trim();
+  if (!text) return $('text').focus();
+  $('save').disabled = true;
+  try {
+    const { moved } = await api('add', { text, type: $('type').value });
+    $('text').value = '';
+    store.set('notes-last-type', $('type').value);
+    moved ? toast(movedMsg(moved), 5000) : toast('Saved');
+  } catch (err) {
+    toast(err.message); // text stays in the box, nothing lost
+  } finally {
+    $('save').disabled = false;
+    $('text').focus();
+  }
+};
+$('text').onkeydown = e => {
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('write-form').requestSubmit();
+};
+
+// ---- review: one note at a time
+let current = null;
+async function loadNext() {
+  const { note } = await api('next');
+  current = note;
+  $('card').hidden = $('card-actions').hidden = !note;
+  $('empty').hidden = !!note;
+  if (!note) return;
+  $('card-type').textContent = note.type;
+  $('card-age').textContent = ago(note.created);
+  $('card-warn').hidden = note.status !== 'forgotten';
+  linkify($('card-text'), note.text);
+}
+async function act(op) {
+  if (!current) return;
+  $('done').disabled = $('discard').disabled = true;
+  try { await api(op, { id: current.id }); await loadNext(); }
+  catch (e) { toast(e.message); }
+  finally { $('done').disabled = $('discard').disabled = false; }
+}
+$('done').onclick = () => act('done');
+$('discard').onclick = () => act('discard');
+
+// ---- archive
+async function loadArchive() {
+  const { notes } = await api('archived');
+  $('archive-empty').hidden = notes.length > 0;
+  $('archive-list').replaceChildren(...notes.map(n => {
+    const li = document.createElement('li');
+    li.className = 'sheet';
+    const body = document.createElement('div');
+    body.className = 'body';
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.innerHTML = '<span class="tag"></span><span></span>';
+    meta.children[0].textContent = n.type;
+    meta.children[1].textContent = `${n.outcome === 'done' ? 'Done' : 'Discarded'} ${ago(n.archivedAt)}`;
+    const p = document.createElement('p');
+    p.className = 'snippet serif';
+    p.textContent = n.text;
+    body.append(meta, p);
+    const btn = document.createElement('button');
+    btn.className = 'btn'; btn.textContent = 'Restore'; btn.style.height = '40px'; btn.style.padding = '0 14px';
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        const { moved } = await api('restore', { id: n.id });
+        toast(moved ? `Restored. ${movedMsg(moved)}` : 'Restored to inbox', moved ? 5000 : 3000);
+        await loadArchive();
+      } catch (e) { toast(e.message); btn.disabled = false; }
+    };
+    li.append(body, btn);
+    return li;
+  }));
+}
+
+route();
+</script>
+</body>
+</html>

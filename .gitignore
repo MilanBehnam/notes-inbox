@@ -1,0 +1,4 @@
+.notes-key
+.aws-sam/
+.claude/settings.local.json
+.DS_Store
