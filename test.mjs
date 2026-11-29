@@ -33,6 +33,8 @@ assert.equal(await handle(), 'i4');                  // inbox i5 i6 i7
 assert.equal(await add('la', 'link'), null);
 assert.equal(await add('lb', 'link'), null);         // inbox full at 5
 assert.equal(await add('lc', 'link'), 'la');         // inbox i5 i6 i7 lb lc
+const info = await call('types');
+assert.deepEqual([info.count, info.total, info.byType.link, info.byType.idea, info.limits.link], [5, 5, 2, 3, 2]);
 
 // discard + archive order (newest first)
 assert.equal(await handle('discard'), 'i5');

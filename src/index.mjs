@@ -78,15 +78,25 @@ async function toArchive(id, outcome) {
   return {};
 }
 
+// How full the inbox is, for the counter on the add page.
+async function fill() {
+  const byType = {};
+  let count = 0;
+  for (const n of await live()) if (n.status === 'inbox') { count++; byType[n.type] = (byType[n.type] ?? 0) + 1; }
+  return { count, total: cfg.total, limits: cfg.limits ?? {}, byType };
+}
+
 const ops = {
-  types: async () => ({ types: cfg.types }),
+  // Everything the add page needs: the type list and how full the inbox is.
+  types: async () => ({ types: cfg.types, ...(await fill()) }),
 
   async add({ text, type }) {
     text = String(text ?? '').trim();
     if (!text) throw bad('note is empty');
     if (text.length > MAX_TEXT) throw bad(`note is longer than ${MAX_TEXT} characters`);
     if (!cfg.types.includes(type)) throw bad('unknown type');
-    return { moved: await admit({ id: randomUUID(), text, type, created: Date.now(), status: 'inbox' }) };
+    const moved = await admit({ id: randomUUID(), text, type, created: Date.now(), status: 'inbox' });
+    return { moved, ...(await fill()) };
   },
 
   // Oldest inbox note first; the forgotten note only once the inbox is empty.
