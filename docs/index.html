@@ -71,7 +71,16 @@
   .warn { color: var(--danger); font-size: 13px; font-weight: 600; margin: 0; }
   .text { font-size: 22px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
   .text a { color: var(--accent); }
-  .actions { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+  .actions { display: flex; gap: 10px; }
+  .actions .btn { flex: 1; padding: 0 8px; line-height: 1.2; }
+  .actions .primary { flex: 1.5; }
+  .held {
+    text-align: left; background: none; border: 1px dashed var(--line); border-radius: 10px; padding: 10px 14px;
+    color: var(--muted); font: inherit; font-size: 14px; cursor: pointer;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .held:hover { color: var(--ink); border-color: var(--muted); }
+  .onhold { color: var(--muted); font-size: 13px; font-weight: 600; margin: 0; }
   .empty { text-align: center; color: var(--muted); padding: 64px 16px; }
   .empty .serif { font-size: 22px; color: var(--ink); margin: 0 0 4px; }
 
@@ -118,13 +127,17 @@
 
   <section id="v-review" hidden style="display:flex;flex-direction:column;gap:16px">
     <div class="bar"><a href="#">← Write</a><a href="#archive">Archive</a></div>
+    <button id="held-strip" class="held" hidden></button>
     <div id="card" class="sheet" hidden>
       <div class="meta"><span id="card-type" class="tag"></span><span id="card-age"></span></div>
       <p id="card-warn" class="warn" hidden>Forgotten — the next one pushed out replaces it for good</p>
+      <p id="card-onhold" class="onhold" hidden>On hold</p>
       <p id="card-text" class="text serif"></p>
     </div>
     <div id="card-actions" class="actions" hidden>
       <button id="discard" class="btn quiet">Discard</button>
+      <button id="hold" class="btn">Hold</button>
+      <button id="unhold" class="btn" hidden>Back to inbox</button>
       <button id="done" class="btn primary">Done</button>
     </div>
     <div id="empty" class="empty" hidden>
@@ -269,28 +282,47 @@ $('text').onkeydown = e => {
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('write-form').requestSubmit();
 };
 
-// ---- review: one note at a time
-let current = null;
+// ---- review: one note at a time, plus at most one note on hold
+let current = null, held = null, viewingHeld = false;
 async function loadNext() {
-  const { note } = await api('next');
+  const r = await api('next');
+  held = r.held;
+  viewingHeld = viewingHeld && !!held;
+  const note = viewingHeld ? held : r.note;
   current = note;
+
+  $('held-strip').hidden = !held;
+  if (held) $('held-strip').textContent = viewingHeld ? '← Back to the queue' : `On hold: ${short(held.text)}`;
+  $('hold').hidden = !!held;          // only one note on hold
+  $('unhold').hidden = !viewingHeld;
+
   $('card').hidden = $('card-actions').hidden = !note;
   $('empty').hidden = !!note;
   if (!note) return;
   $('card-type').textContent = note.type;
   $('card-age').textContent = ago(note.created);
   $('card-warn').hidden = note.status !== 'forgotten';
+  $('card-onhold').hidden = !viewingHeld;
   linkify($('card-text'), note.text);
 }
+const actionButtons = () => $('card-actions').querySelectorAll('button');
 async function act(op) {
   if (!current) return;
-  $('done').disabled = $('discard').disabled = true;
-  try { await api(op, { id: current.id }); await loadNext(); }
-  catch (e) { toast(e.message); }
-  finally { $('done').disabled = $('discard').disabled = false; }
+  actionButtons().forEach(b => (b.disabled = true));
+  try {
+    const { moved } = await api(op, { id: current.id });
+    if (moved) toast(movedMsg(moved), 5000);
+    else if (op === 'hold') toast('On hold');
+    if (op === 'unhold') viewingHeld = false;
+    await loadNext();
+  } catch (e) { toast(e.message); }
+  finally { actionButtons().forEach(b => (b.disabled = false)); }
 }
 $('done').onclick = () => act('done');
 $('discard').onclick = () => act('discard');
+$('hold').onclick = () => act('hold');
+$('unhold').onclick = () => act('unhold');
+$('held-strip').onclick = () => { viewingHeld = !viewingHeld; loadNext().catch(e => toast(e.message)); };
 
 // ---- archive
 async function loadArchive() {

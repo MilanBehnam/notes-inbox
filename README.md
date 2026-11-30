@@ -12,7 +12,9 @@ A tiny inbox for quick notes. It holds only a few notes; you empty it one note a
 - **Limits:** if the note's type is at its own limit, the oldest note of that type moves to *forgotten*;
   otherwise, if the inbox is at `total`, the oldest note moves to *forgotten*.
 - **Forgotten:** one slot only. When a new note is pushed out, the previous forgotten note is deleted for good.
-- **Review:** one note at a time, oldest first. Only **Done** or **Discard**. The forgotten note comes last.
+- **Review:** one note at a time, oldest first. **Done**, **Discard**, or **Hold**. The forgotten note comes last.
+- **Hold:** one note at most. It sits outside the inbox (doesn't count toward limits, never pushed out) and
+  shows as a line at the top of review; tap it for **Done**, **Discard**, or **Back to inbox** (original time, same limits).
 - **Archive:** Done and Discarded notes stay 24 hours (DynamoDB TTL), with **Restore**.
   Restore keeps the original time and follows the same limits.
 

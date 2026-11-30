@@ -70,9 +70,14 @@ async function admit(note) {
   return victim;
 }
 
-async function toArchive(id, outcome) {
-  const n = (await live()).find(n => n.id === id && (n.status === 'inbox' || n.status === 'forgotten'));
+async function find(id, statuses) {
+  const n = (await live()).find(n => n.id === id && statuses.includes(n.status));
   if (!n) throw bad('note not found', 404);
+  return n;
+}
+
+async function toArchive(id, outcome) {
+  const n = await find(id, ['inbox', 'forgotten', 'held']);
   const now = Date.now();
   await store.put({ ...n, status: 'archived', outcome, archivedAt: now, expires: Math.floor(now / 1000) + ARCHIVE_SECONDS });
   return {};
@@ -99,11 +104,30 @@ const ops = {
     return { moved, ...(await fill()) };
   },
 
-  // Oldest inbox note first; the forgotten note only once the inbox is empty.
+  // Oldest inbox note first; the forgotten note only once the inbox is empty. Plus the held note, if any.
   async next() {
     const all = await live();
     const inbox = all.filter(n => n.status === 'inbox').sort(byCreated);
-    return { note: inbox[0] ?? all.find(n => n.status === 'forgotten') ?? null };
+    return {
+      note: inbox[0] ?? all.find(n => n.status === 'forgotten') ?? null,
+      held: all.find(n => n.status === 'held') ?? null,
+    };
+  },
+
+  // One note at most can be on hold. It sits outside the inbox, so the limits never push it out.
+  async hold({ id }) {
+    const all = await live();
+    if (all.some(n => n.status === 'held')) throw bad('a note is already on hold', 409);
+    const n = all.find(n => n.id === id && (n.status === 'inbox' || n.status === 'forgotten'));
+    if (!n) throw bad('note not found', 404);
+    await store.put({ ...n, status: 'held' });
+    return {};
+  },
+
+  // Back to the inbox with its original time, following the limits like a restore.
+  async unhold({ id }) {
+    const n = await find(id, ['held']);
+    return { moved: await admit({ ...n, status: 'inbox' }) };
   },
 
   done: ({ id }) => toArchive(id, 'done'),
@@ -115,9 +139,7 @@ const ops = {
   },
 
   async restore({ id }) {
-    const n = (await live()).find(n => n.id === id && n.status === 'archived');
-    if (!n) throw bad('note not in archive', 404);
-    const { outcome, archivedAt, expires, ...note } = n;
+    const { outcome, archivedAt, expires, ...note } = await find(id, ['archived']);
     return { moved: await admit({ ...note, status: 'inbox' }) };
   },
 };

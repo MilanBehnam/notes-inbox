@@ -56,6 +56,31 @@ assert.equal((await next()).text, 'i6');
 await handle();
 assert.equal(await next(), null);
 
+// hold: one note aside, outside the limit, never pushed out
+const held = async () => (await call('next')).held?.text ?? null;
+for (const n of ['h1', 'h2', 'h3', 'h4', 'h5']) await add(n); // inbox full
+const h1 = await next();
+await call('hold', { id: h1.id });
+assert.equal(await held(), 'h1');
+assert.equal((await next()).text, 'h2');
+assert.equal((await call('types')).count, 4);
+assert.equal((await call('hold', { id: (await next()).id })).status, 409); // only one
+assert.equal(await add('h6'), null);                  // held note doesn't take a spot
+assert.equal(await add('h7'), 'h2');                  // pushes h2, never the held h1
+
+// back to inbox keeps the original time and pushes the oldest other note
+assert.equal((await call('unhold', { id: h1.id })).moved.text, 'h3');
+assert.equal(await held(), null);
+for (const x of ['h1', 'h4', 'h5', 'h6', 'h7']) assert.equal(await handle(), x);
+
+// holding the forgotten note rescues it; done works on a held note
+const f = await next();
+assert.equal(f.status, 'forgotten');
+await call('hold', { id: f.id });
+assert.deepEqual([await next(), await held()], [null, 'h3']);
+await call('done', { id: f.id });
+assert.equal(await held(), null);
+
 // archive entries vanish after 24 hours even if DynamoDB TTL runs late
 t += 25 * 3600 * 1000;
 assert.equal((await call('archived')).notes.length, 0);
